@@ -1,0 +1,75 @@
+networks:
+  proxy:
+    driver: bridge
+
+services:
+  # Reverse Proxy Manager
+  npm:
+    image: jc21/nginx-proxy-manager:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"    # HTTP
+      - "81:81"    # NPM GUI
+      - "443:443"  # HTTPS
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+    networks:
+      - proxy
+
+  # Vaultwarden (Rust)
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      # DOMAIN: "http://192.168.178.125"
+      DOMAIN: "https://vw.tgrigat.com"
+    volumes:
+      - ./vw-data:/data
+    expose:
+      - "80"
+    networks:
+      - proxy
+
+  # Mealie (Recipes)
+  mealie:
+    image: hkotel/mealie:latest
+    container_name: mealie
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Zurich
+    volumes:
+      - ./mealie:/app/data
+    expose:
+      - "9000"
+    networks:
+      - proxy
+
+  # Silverbullet (Notes)
+  silverbullet:
+    environment:
+      - SB_USER=tgrigat:Eragon2177
+      - SB_INDEX_PAGE=Homepage
+      - SB_SHELL_BACKEND-off
+    image: zefhemel/silverbullet:latest
+    container_name: silverbullet
+    restart: unless-stopped
+    volumes:
+      - ./silverbullet:/space
+    expose:
+      - "3000"
+    networks:
+      - proxy
+
+  # Home
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+      - /home/tgrigat/berryhosting/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
